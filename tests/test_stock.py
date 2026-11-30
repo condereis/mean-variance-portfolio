@@ -1,11 +1,10 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 """Tests for `mvport` package."""
 
-
 import sys
 import unittest
+
 import numpy as np
 
 from mvport.stock import Stock
@@ -16,7 +15,7 @@ class TestStock(unittest.TestCase):
 
     def setUp(self):
         """SetUp."""
-        self.ticker = 'AAPL'
+        self.ticker = "AAPL"
         self.returns = [-2, -1, 0, 1, 2]
         self.stock = Stock(self.ticker, self.returns)
 
@@ -26,8 +25,8 @@ class TestStock(unittest.TestCase):
 
     def test_set_ticker(self):
         """Test set_ticker."""
-        self.stock.set_ticker('new_ticker')
-        self.assertEqual(self.stock.get_ticker(), 'new_ticker')
+        self.stock.set_ticker("new_ticker")
+        self.assertEqual(self.stock.get_ticker(), "new_ticker")
 
     def test_get_returns(self):
         """Test get_returns."""
@@ -47,9 +46,9 @@ class TestStock(unittest.TestCase):
     def test_get_variance(self):
         """Test get_variance."""
         self.assertEqual(self.stock.get_variance(), 2)
-        self.stock.set_returns([-3,-1,0,1,3])
+        self.stock.set_returns([-3, -1, 0, 1, 3])
         self.assertEqual(self.stock.get_variance(), 4)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(unittest.main())

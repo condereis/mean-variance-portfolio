@@ -2,12 +2,10 @@
 Stock module.
 """
 
-from __future__ import unicode_literals
-
 import numpy as np
 
 
-class Stock(object):
+class Stock:
     """Class for handling stocks.
 
     >>> import mvport as mv
@@ -29,7 +27,7 @@ class Stock(object):
 
     def __repr__(self):
         """An unambiguous representation of a Stock's instance."""
-        return '<Stock {ticker}>'.format(ticker=self.__ticker)
+        return f"<Stock {self.__ticker}>"
 
     def __hash__(self):
         """Hash representation of a Stock's instance."""

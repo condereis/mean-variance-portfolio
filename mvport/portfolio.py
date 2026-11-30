@@ -2,18 +2,16 @@
 Portfolio module.
 """
 
-from __future__ import unicode_literals
-
 import numpy as np
-from numpy.linalg import pinv
 
-from scipy import optimize
-
-from .utils import get_random_weights
 from .stock import Stock
+from .utils import get_random_weights
+
+# Below this determinant the covariance matrix is treated as singular.
+SINGULARITY_TOLERANCE = 1e-10
 
 
-class Portfolio(object):
+class Portfolio:
     """Class for calculating mean-variance portfolios.
 
     Portifolio optimization is done using mean-variance analysis. It is
@@ -31,8 +29,7 @@ class Portfolio(object):
         self.__stock_list = []
 
     def __recalculate_parameters(self):
-        self.cov = np.matrix(np.cov(
-            [s.get_returns() for s in self.__stock_list]))
+        self.cov = np.matrix(np.cov([s.get_returns() for s in self.__stock_list]))
         self.R = np.matrix([[s.get_mean()] for s in self.__stock_list])
 
     def add_stock(self, ticker, returns):
@@ -122,10 +119,9 @@ class Portfolio(object):
         :returns: Ticker.
         :rtype: array
         """
-        import numpy as np
         return np.random.normal(mean, np.sqrt(variance), length)
 
-    def evaluate(self, weights=None, rf_rate=0.0, mode='weights'):
+    def evaluate(self, weights=None, rf_rate=0.0, mode="weights"):
         """Evaluate portfolio with a given or random set of weights.
 
         >>> portfolio.evaluate(mode='random')
@@ -150,7 +146,7 @@ class Portfolio(object):
         :rtype: matrix
         """
         # Covariance, returns and weights
-        if mode == 'random':
+        if mode == "random":
             weights = get_random_weights(len(self.__stock_list))
 
         # Calculate expected portfolio return and variance
@@ -175,21 +171,20 @@ class Portfolio(object):
         0.19878088
 
         :param return_per_stock: Dictionary with returns of each stock.
-        :type return_per_stock: dict 
+        :type return_per_stock: dict
 
         :returns: Portfolio's return.
         :rtype: float
         """
         total_return = 0
-        for stock in  self.__stock_list:
+        for stock in self.__stock_list:
             ticker = stock.get_ticker()
             total_return += return_per_stock[ticker] * stock.get_portfolio_weight()
 
         return total_return
 
-
     def get_minimum_variance_portfolio(self, mean, rf_rate=0):
-        """ Get the portfolio that reduces variance for a given return.
+        """Get the portfolio that reduces variance for a given return.
 
         >>> portfolio.get_minimum_variance_portfolio(0.4)
         0.4, 1.45237186, 0.803431562395,
@@ -211,7 +206,7 @@ class Portfolio(object):
         """
         N = len(self.__stock_list)
         one_vec = np.ones((N, 1))
-        if np.linalg.det(self.cov) > 1e-10:
+        if np.linalg.det(self.cov) > SINGULARITY_TOLERANCE:
             cov_inv = np.linalg.inv(self.cov)
         else:
             cov_inv = np.linalg.pinv(self.cov)
@@ -226,11 +221,11 @@ class Portfolio(object):
         l2 = (a * mean - b) / delta
 
         optimal_weights = l1 * cov_inv * one_vec + l2 * cov_inv * self.R
-        optimal_weights = (optimal_weights / sum(optimal_weights)).reshape((-1)).tolist()[0]
+        optimal_weights = (optimal_weights / sum(optimal_weights)).reshape(-1).tolist()[0]
         return self.evaluate(list(optimal_weights))
 
     def get_efficient_frontier(self, n_points=100, max_mean=None):
-        """ Get points that belong to the Efficient Frontier.
+        """Get points that belong to the Efficient Frontier.
 
         >>> portfolio.get_efficient_frontier(5)
         [0.24942349584788953, 0.24942349967976762, 0.2795250781144858,
@@ -252,7 +247,7 @@ class Portfolio(object):
         N = len(self.__stock_list)
         one_vec = np.ones((N, 1))
 
-        if np.linalg.det(self.cov) > 1e-10:
+        if np.linalg.det(self.cov) > SINGULARITY_TOLERANCE:
             cov_inv = np.linalg.inv(self.cov)
         else:
             cov_inv = np.linalg.pinv(self.cov)
@@ -271,9 +266,8 @@ class Portfolio(object):
 
         return mean, var.T
 
-
     def get_tangency_portfolio(self, rf_rate=0.0):
-        """ Get the tangency portfolio.
+        """Get the tangency portfolio.
 
         The tangency portfolio is the portfolio that maximizes the sharp ratio
         for a given risk free return rate. It is used SLSQP optimization in
@@ -298,14 +292,13 @@ class Portfolio(object):
         # Function to be minimized
         N = len(self.__stock_list)
         one_vec = np.ones((N, 1))
-        if np.linalg.det(self.cov) > 1e-10:
+        if np.linalg.det(self.cov) > SINGULARITY_TOLERANCE:
             cov_inv = np.linalg.inv(self.cov)
         else:
             cov_inv = np.linalg.pinv(self.cov)
         a = float(one_vec.T * cov_inv * one_vec)
         b = float(one_vec.T * cov_inv * self.R)
         optimal_weights = (cov_inv * (self.R - one_vec * rf_rate)) / float(b - a * rf_rate)
-        optimal_weights = (optimal_weights / sum(optimal_weights)).reshape((-1)).tolist()[0]
+        optimal_weights = (optimal_weights / sum(optimal_weights)).reshape(-1).tolist()[0]
 
         return self.evaluate(list(optimal_weights))
-

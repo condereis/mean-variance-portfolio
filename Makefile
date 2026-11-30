@@ -9,8 +9,8 @@ clean: ## remove build, test and Python artifacts
 	find . -name '__pycache__' -prune -exec rm -rf {} +
 	find . -name '*.egg-info' -prune -exec rm -rf {} +
 
-lint: ## check for syntax errors and undefined names
-	uvx flake8 mvport tests --select=E9,F63,F7,F82 --show-source
+lint: ## run all pre-commit hooks (ruff, formatting, file checks)
+	uvx pre-commit run --all-files
 
 test: ## run the test suite
 	uv run pytest
