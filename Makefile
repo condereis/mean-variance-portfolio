@@ -17,7 +17,7 @@ test: ## run the test suite
 	uv run pytest
 
 docs: ## build the Sphinx HTML documentation
-	uv run --group docs sphinx-build -b html docs docs/_build/html
+	uv run --group docs sphinx-build -W --keep-going -b html docs docs/_build/html
 
 build: clean ## build sdist and wheel into dist/
 	uv build

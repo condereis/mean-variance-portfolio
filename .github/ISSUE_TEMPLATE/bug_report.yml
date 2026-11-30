@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in mvport does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The shortest code that shows the problem, with the full traceback if there is one.
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: mvport-version
+    attributes:
+      label: mvport version
+      placeholder: python -c "import mvport; print(mvport.__version__)"
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Python and NumPy versions
+      placeholder: Python 3.13, NumPy 2.3
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system

@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "mvport"
 dynamic = ["version"]
 description = "MV Port is a Python package to perform Mean-Variance Analysis. It provides a Portfolio class with a variety of methods to help on your portfolio optimization tasks."
-readme = "README.rst"
+readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Rafael Lopes Conde dos Reis", email = "rafael.lcreis@gmail.com" }]
@@ -31,7 +31,7 @@ Homepage = "https://github.com/condereis/mean-variance-portfolio"
 Documentation = "https://mean-variance-portfolio.readthedocs.io"
 Source = "https://github.com/condereis/mean-variance-portfolio"
 Issues = "https://github.com/condereis/mean-variance-portfolio/issues"
-Changelog = "https://github.com/condereis/mean-variance-portfolio/blob/master/HISTORY.rst"
+Changelog = "https://github.com/condereis/mean-variance-portfolio/blob/master/CHANGELOG.md"
 
 [project.optional-dependencies]
 examples = ["matplotlib>=3.8"]
@@ -42,7 +42,7 @@ dev = [
     "pytest>=8",
     "pytest-cov>=6",
 ]
-docs = ["sphinx>=7"]
+docs = ["sphinx>=8", "furo>=2024.8.6", "myst-parser>=4"]
 
 [tool.hatch.version]
 path = "mvport/__init__.py"
@@ -53,15 +53,21 @@ include = [
     "/tests",
     "/docs",
     "/examples",
-    "AUTHORS.rst",
-    "CONTRIBUTING.rst",
-    "HISTORY.rst",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
 ]
 exclude = ["/docs/_build"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers", "--strict-config", "--cov", "--cov-report=term"]
+testpaths = ["tests", "docs", "README.md"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--doctest-glob=*.md",
+    "--cov",
+    "--cov-report=term",
+]
 filterwarnings = ["error"]
 
 [tool.ruff]
