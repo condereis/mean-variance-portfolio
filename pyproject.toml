@@ -1,0 +1,65 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mvport"
+dynamic = ["version"]
+description = "MV Port is a Python package to perform Mean-Variance Analysis. It provides a Portfolio class with a variety of methods to help on your portfolio optimization tasks."
+readme = "README.rst"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Rafael Lopes Conde dos Reis", email = "rafael.lcreis@gmail.com" }]
+keywords = ["mvport"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+requires-python = ">=3.10"
+dependencies = [
+    # Upper bound until np.matrix and 1x1-array-to-float conversions are removed:
+    # NumPy 2.4 turned that deprecation into an error.
+    "numpy>=1.26,<2.4",
+    "scipy>=1.11",
+]
+
+[project.urls]
+Homepage = "https://github.com/condereis/mean-variance-portfolio"
+Documentation = "https://mean-variance-portfolio.readthedocs.io"
+Source = "https://github.com/condereis/mean-variance-portfolio"
+Issues = "https://github.com/condereis/mean-variance-portfolio/issues"
+Changelog = "https://github.com/condereis/mean-variance-portfolio/blob/master/HISTORY.rst"
+
+[project.optional-dependencies]
+examples = ["matplotlib>=3.8"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+docs = ["sphinx>=7"]
+
+[tool.hatch.version]
+path = "mvport/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/mvport",
+    "/tests",
+    "/docs",
+    "/examples",
+    "AUTHORS.rst",
+    "CONTRIBUTING.rst",
+    "HISTORY.rst",
+]
+exclude = ["/docs/_build"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
