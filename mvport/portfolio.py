@@ -1,9 +1,11 @@
-"""
-Portfolio module.
-"""
+"""Portfolio module."""
+
+from typing import Literal, NamedTuple
 
 import numpy as np
+from numpy.typing import ArrayLike
 
+from ._types import FloatArray
 from .stock import Stock
 from .utils import get_random_weights
 
@@ -11,294 +13,253 @@ from .utils import get_random_weights
 SINGULARITY_TOLERANCE = 1e-10
 
 
+# Mean, variance, Sharpe ratio and weights of a portfolio.
+Evaluation = tuple[float, float, float, FloatArray]
+
+
+class _FrontierConstants(NamedTuple):
+    """Closed-form constants of the mean-variance frontier."""
+
+    a: float
+    b: float
+    c: float
+    delta: float
+
+
 class Portfolio:
     """Class for calculating mean-variance portfolios.
 
-    Portifolio optimization is done using mean-variance analysis. It is
-    mathematical framework, developed by Harry Markowitz on 1952, for
-    assembling a portfolio of assets such that the expected return is
-    maximized for a given level of risk.
+    Portfolio optimization is done using mean-variance analysis, the
+    framework developed by Harry Markowitz in 1952 for assembling a
+    portfolio of assets such that the expected return is maximized for a
+    given level of risk. Short selling is allowed.
 
     >>> import mvport as mv
-    >>>
     >>> portfolio = mv.Portfolio()
     """
 
-    def __init__(self):
-        """Instantiate Stock class."""
-        self.__stock_list = []
+    def __init__(self) -> None:
+        """Instantiate Portfolio class."""
+        self.__stock_list: list[Stock] = []
+        self.cov: FloatArray = np.empty((0, 0))
+        self.R: FloatArray = np.empty(0)
 
-    def __recalculate_parameters(self):
-        self.cov = np.matrix(np.cov([s.get_returns() for s in self.__stock_list]))
-        self.R = np.matrix([[s.get_mean()] for s in self.__stock_list])
+    def __recalculate_parameters(self) -> None:
+        if not self.__stock_list:
+            self.cov = np.empty((0, 0))
+            self.R = np.empty(0)
+            return
+        returns = np.array([s.get_returns() for s in self.__stock_list])
+        self.cov = np.atleast_2d(np.cov(returns))
+        self.R = np.array([s.get_mean() for s in self.__stock_list])
 
-    def add_stock(self, ticker, returns):
-        """Add stock to portfolio.
+    def add_stock(self, ticker: str, returns: ArrayLike) -> None:
+        """Add a stock to the portfolio.
 
-        >>> stock.add_stock('YHOO', [ 0.78030572, -0.45237186, -0.59878088])
+        >>> portfolio.add_stock("AAPL", [0.1, 0.2, 0.3])
 
         :param ticker: Stock's ticker.
-        :type ticker: string
+        :type ticker: str
         :param returns: Stock's returns.
-        :type returns: list
+        :type returns: array_like
+        :raises ValueError: If the ticker is already in the portfolio.
         """
         if ticker in self.__stock_list:
             raise ValueError("Stock is already part of this portfolio.")
         self.__stock_list.append(Stock(ticker, returns))
         self.__recalculate_parameters()
 
-    def get_stock(self, ticker):
-        """Get stock from portfolio.
+    def get_stock(self, ticker: str) -> Stock:
+        """Get a stock from the portfolio by ticker.
 
-        >>> stock.add_stock('YHOO')
+        >>> portfolio.get_stock("AAPL")
+        <Stock AAPL>
 
-        :returns: Stock.
-        :rtype: Stock
+        :raises ValueError: If the ticker is not in the portfolio.
         """
         for stock in self.__stock_list:
             if ticker == stock.get_ticker():
                 return stock
         raise ValueError("Stock is not part of this portfolio.")
 
-    def get_stock_list(self):
-        """Get stock from portfolio.
+    def get_stock_list(self) -> list[Stock]:
+        """Get the portfolio's stocks, in insertion order.
 
-        >>> stock.add_stock('YHOO')
-
-        :returns: Portfolio's stock list.
-        :rtype: list
+        >>> portfolio.get_stock_list()
+        [<Stock AAPL>, <Stock AMZN>]
         """
         return self.__stock_list
 
-    def remove_stock(self, ticker):
-        """Get stock from portfolio.
+    def remove_stock(self, ticker: str) -> None:
+        """Remove a stock from the portfolio.
 
-        >>> stock.add_stock('YHOO')
+        >>> portfolio.remove_stock("AAPL")
 
-        :returns: Stock.
-        :rtype: Stock
+        :raises ValueError: If the ticker is not in the portfolio.
         """
-        self.__stock_list.remove(ticker)
+        self.__stock_list.remove(ticker)  # type: ignore[arg-type]  # Stock == str by ticker
+        self.__recalculate_parameters()
 
-    def get_means(self):
-        """Get a list of the returns' mean for all the stocks on the portfolio.
+    def get_means(self) -> FloatArray:
+        """Get the mean return of each stock, in insertion order.
 
-        >>> stock.get_means()
-        array([ 0.78030572, 0.45237186, 0.59878088, 0.83043576])
-
-        :returns: Returns' mean of all the stocks.
-        :rtype: matrix
+        >>> portfolio.get_means()
+        array([0.2, 0.3])
         """
-        return self.R.T
+        return self.R
 
-    def get_covariance(self):
-        """Get a covariance matrix of the stock's returns on the portfolio.
+    def get_covariance(self) -> FloatArray:
+        """Get the sample covariance matrix (ddof=1) of the stocks' returns.
 
-        >>> stock.get_covariance()
-        array([ 0.78030572, 0.45237186], [0.45237186, 0.78030572])
-
-        :returns: Returns' mean of all the stocks.
-        :rtype: matrix
+        >>> portfolio.get_covariance()
+        array([[0.01, 0.01],
+               [0.01, 0.04]])
         """
         return self.cov
 
-    def generate_return_series(self, mean=0, variance=1, length=1000):
-        """Generate a random return series.
+    def generate_return_series(
+        self,
+        mean: float = 0,
+        variance: float = 1,
+        length: int = 1000,
+        rng: np.random.Generator | None = None,
+    ) -> FloatArray:
+        """Generate a normally distributed return series.
 
-        >>> portfolio.generate_return_series(length=10, mean=0, variance=1)
-        array([ 0.78030572, -0.45237186, -0.59878088, -0.83043576, -0.58860494,
-        0.05050412, -1.31361197,  1.31865382,  1.88060814,  2.01899647])
+        >>> portfolio.generate_return_series(mean=0, variance=1, length=3)
+        array([ 0.78030572, -0.45237186, -0.59878088])
 
-        :param mean: Returns mean.
-        :type mean: float
-        :param variance: Return's variance.
-        :type variance: float
+        :param mean: Returns' mean.
+        :param variance: Returns' variance.
         :param length: Number of samples.
-        :type length: integer
-
-        :returns: Ticker.
-        :rtype: array
+        :param rng: Random generator. Defaults to NumPy's global generator.
         """
-        return np.random.normal(mean, np.sqrt(variance), length)
+        normal = np.random.normal if rng is None else rng.normal
+        return normal(mean, np.sqrt(variance), length)
 
-    def evaluate(self, weights=None, rf_rate=0.0, mode="weights"):
-        """Evaluate portfolio with a given or random set of weights.
+    def evaluate(
+        self,
+        weights: ArrayLike | None = None,
+        rf_rate: float = 0.0,
+        mode: Literal["weights", "random"] = "weights",
+        rng: np.random.Generator | None = None,
+    ) -> Evaluation:
+        """Evaluate the portfolio for given or random weights.
 
-        >>> portfolio.evaluate(mode='random')
-        0.78030572, 1.45237186, 0.803431562395,
-        [-0.59878088, -0.83043576, -0.58860494]
+        The weights are also stored on each stock, which ``get_return`` uses.
 
-        :param weights: List of weiths.
-        :type weights: list (optional. Default: None)
+        >>> mean, variance, sharpe_ratio, weights = portfolio.evaluate([0.5, 0.5])
+
+        :param weights: One weight per stock, in insertion order.
         :param rf_rate: Risk free return rate.
-        :type rf_rate: float (optional. Default: 0.0)
-        :param mode: Evaluation mode, either by 'weigths'
-        given or using 'random' weights.
-        :type mode: string
-
-        :returns: Portfolio's mean.
-        :rtype: float
-        :returns: Portfolio's variance.
-        :rtype: float
-        :returns: Portfolio's Sharp Ratio.
-        :rtype: float
-        :returns: Portfolio's weights.
-        :rtype: matrix
+        :param mode: ``"weights"`` to use ``weights``, ``"random"`` to draw them.
+        :param rng: Random generator for ``mode="random"``.
+        :returns: Mean, variance, Sharpe ratio and weights.
+        :raises ValueError: If ``mode`` is unknown or no weights are given.
         """
-        # Covariance, returns and weights
         if mode == "random":
-            weights = get_random_weights(len(self.__stock_list))
+            weights = get_random_weights(len(self.__stock_list), rng)
+        elif mode != "weights":
+            raise ValueError(f"Unknown mode {mode!r}; use 'weights' or 'random'.")
+        if weights is None:
+            raise ValueError("Pass weights or use mode='random'.")
 
-        # Calculate expected portfolio return and variance
-        w = np.matrix(weights)
-        mean = float(w * self.R)
-        variance = float(w * self.cov * w.T)
-        sharp_ratio = (mean - rf_rate) / variance
+        w = np.asarray(weights, dtype=np.float64)
+        mean = float(w @ self.R)
+        variance = float(w @ self.cov @ w)
+        sharpe_ratio = (mean - rf_rate) / np.sqrt(variance)
 
-        # Save weights on each stock
-        for i, stock in enumerate(self.__stock_list):
-            stock.set_portfolio_weight(w[0, i])
+        for stock, weight in zip(self.__stock_list, w, strict=True):
+            stock.set_portfolio_weight(float(weight))
 
-        return mean, variance, sharp_ratio, w
+        return mean, variance, float(sharpe_ratio), w
 
-    def get_return(self, return_per_stock):
-        """Evaluate portfolio return.
+    def get_return(self, return_per_stock: dict[str, float]) -> float:
+        """Get the portfolio return for realized returns of each stock.
 
-        >>> portfolio.get_return({
-            'AAPL': 0.2544,
-            'YHOO': -0.0245
-        })
-        0.19878088
+        Uses the weights stored by the last ``evaluate`` call.
 
-        :param return_per_stock: Dictionary with returns of each stock.
-        :type return_per_stock: dict
+        >>> portfolio.get_return({"AAPL": 0.2544, "AMZN": -0.0245})
+        0.11495
 
-        :returns: Portfolio's return.
-        :rtype: float
+        :param return_per_stock: Realized return of each stock, by ticker.
+        :raises ValueError: If the portfolio was never evaluated.
+        :raises KeyError: If a stock's ticker is missing from the dictionary.
         """
-        total_return = 0
+        total_return = 0.0
         for stock in self.__stock_list:
-            ticker = stock.get_ticker()
-            total_return += return_per_stock[ticker] * stock.get_portfolio_weight()
-
+            weight = stock.get_portfolio_weight()
+            if weight is None:
+                raise ValueError("Portfolio has no weights yet; call evaluate() first.")
+            total_return += return_per_stock[stock.get_ticker()] * weight
         return total_return
 
-    def get_minimum_variance_portfolio(self, mean, rf_rate=0):
-        """Get the portfolio that reduces variance for a given return.
+    def get_minimum_variance_portfolio(self, mean: float, rf_rate: float = 0.0) -> Evaluation:
+        """Get the portfolio with the lowest variance for a given expected return.
 
-        >>> portfolio.get_minimum_variance_portfolio(0.4)
-        0.4, 1.45237186, 0.803431562395,
-        [-0.59878088, -0.83043576, -0.58860494]
+        >>> portfolio.get_minimum_variance_portfolio(0.25)
 
         :param mean: Portfolio's expected return.
-        :type mean: list (optional. Default: None)
-        :param rf_rate: Risk free return rate.
-        :type rf_rate: float (optional. Default: 0.0)
-
-        :returns: Portfolio's mean.
-        :rtype: float
-        :returns: Portfolio's variance.
-        :rtype: float
-        :returns: Portfolio's Sharp Ratio.
-        :rtype: float
-        :returns: Portfolio's weights.
-        :rtype: matrix
+        :param rf_rate: Risk free return rate, used for the Sharpe ratio.
+        :returns: Mean, variance, Sharpe ratio and weights.
         """
-        N = len(self.__stock_list)
-        one_vec = np.ones((N, 1))
-        if np.linalg.det(self.cov) > SINGULARITY_TOLERANCE:
-            cov_inv = np.linalg.inv(self.cov)
-        else:
-            cov_inv = np.linalg.pinv(self.cov)
+        cov_inv = self.__inverse_covariance()
+        a, b, c, delta = self.__frontier_constants(cov_inv)
+        ones = np.ones(len(self.__stock_list))
 
-        a = float(one_vec.T * cov_inv * one_vec)
-        b = float(one_vec.T * cov_inv * self.R)
-        c = float(self.R.T * cov_inv * self.R)
+        lambda_1 = (c - b * mean) / delta
+        lambda_2 = (a * mean - b) / delta
+        weights = lambda_1 * cov_inv @ ones + lambda_2 * cov_inv @ self.R
+        return self.evaluate(weights / weights.sum(), rf_rate)
 
-        delta = a * c - b**2
+    def get_efficient_frontier(
+        self, n_points: int = 100, max_mean: float | None = None
+    ) -> tuple[FloatArray, FloatArray]:
+        """Get points on the efficient frontier.
 
-        l1 = (c - b * mean) / delta
-        l2 = (a * mean - b) / delta
+        The frontier starts at the global minimum variance portfolio.
 
-        optimal_weights = l1 * cov_inv * one_vec + l2 * cov_inv * self.R
-        optimal_weights = (optimal_weights / sum(optimal_weights)).reshape(-1).tolist()[0]
-        return self.evaluate(list(optimal_weights))
+        >>> means, variances = portfolio.get_efficient_frontier(5)
 
-    def get_efficient_frontier(self, n_points=100, max_mean=None):
-        """Get points that belong to the Efficient Frontier.
-
-        >>> portfolio.get_efficient_frontier(5)
-        [0.24942349584788953, 0.24942349967976762, 0.2795250781144858,
-        0.3340090122172212, 0.38899556405336044]
-        [0.23681240830982317, 0.23681240830982359, 0.2515909827391488,
-        0.35350569620087896, 0.5596628149840878]
-
-        :param n_points: Portfolio's expected return.
-        :type n_points: int (optional. Default: 100)
-        :param max_mean: Efficient Frontier's maximum mean.
-        :type max_mean: int (optional. Default: Maximum mean among R)
-
-        :returns: Points' means.
-        :rtype: list
-        :returns: Points' variances.
-        :rtype: list
+        :param n_points: Number of points.
+        :param max_mean: Highest mean on the frontier. Defaults to the highest
+            mean among the stocks.
+        :returns: Means and variances of the frontier points.
         """
+        a, b, c, delta = self.__frontier_constants(self.__inverse_covariance())
+        if max_mean is None:
+            max_mean = float(np.max(self.R))
+        means = np.linspace(b / a, max_mean, n_points)
+        variances = (a * means**2 - 2 * b * means + c) / delta
+        return means, variances
 
-        N = len(self.__stock_list)
-        one_vec = np.ones((N, 1))
-
-        if np.linalg.det(self.cov) > SINGULARITY_TOLERANCE:
-            cov_inv = np.linalg.inv(self.cov)
-        else:
-            cov_inv = np.linalg.pinv(self.cov)
-
-        a = float(one_vec.T * cov_inv * one_vec)
-        b = float(one_vec.T * cov_inv * self.R)
-        c = float(self.R.T * cov_inv * self.R)
-
-        delta = a * c - b**2
-
-        min_mean = float(b / a)
-        if not max_mean:
-            max_mean = np.max(self.R)
-        mean = np.linspace(min_mean, max_mean, n_points)
-        var = (a * mean**2 - 2 * b * mean + c) / delta
-
-        return mean, var.T
-
-    def get_tangency_portfolio(self, rf_rate=0.0):
+    def get_tangency_portfolio(self, rf_rate: float = 0.0) -> Evaluation:
         """Get the tangency portfolio.
 
-        The tangency portfolio is the portfolio that maximizes the sharp ratio
-        for a given risk free return rate. It is used SLSQP optimization in
-        order to find the tangency portfolio.
+        The tangency portfolio maximizes the Sharpe ratio for a given risk
+        free return rate. It is computed in closed form.
 
         >>> portfolio.get_tangency_portfolio(0.2)
-        0.3, 1.25237186, 0.883431562395,
-        [-0.59878088, -0.83043576, -0.58860494]
 
         :param rf_rate: Risk free return rate.
-        :type rf_rate: float (optional. Default: 0.0)
-
-        :returns: Portfolio's mean.
-        :rtype: float
-        :returns: Portfolio's variance.
-        :rtype: float
-        :returns: Portfolio's Sharp Ratio.
-        :rtype: float
-        :returns: Portfolio's weights.
-        :rtype: matrix
+        :returns: Mean, variance, Sharpe ratio and weights.
         """
-        # Function to be minimized
-        N = len(self.__stock_list)
-        one_vec = np.ones((N, 1))
-        if np.linalg.det(self.cov) > SINGULARITY_TOLERANCE:
-            cov_inv = np.linalg.inv(self.cov)
-        else:
-            cov_inv = np.linalg.pinv(self.cov)
-        a = float(one_vec.T * cov_inv * one_vec)
-        b = float(one_vec.T * cov_inv * self.R)
-        optimal_weights = (cov_inv * (self.R - one_vec * rf_rate)) / float(b - a * rf_rate)
-        optimal_weights = (optimal_weights / sum(optimal_weights)).reshape(-1).tolist()[0]
+        cov_inv = self.__inverse_covariance()
+        a, b, _, _ = self.__frontier_constants(cov_inv)
+        ones = np.ones(len(self.__stock_list))
 
-        return self.evaluate(list(optimal_weights))
+        weights = cov_inv @ (self.R - rf_rate * ones) / (b - a * rf_rate)
+        return self.evaluate(weights / weights.sum(), rf_rate)
+
+    def __inverse_covariance(self) -> FloatArray:
+        """Invert the covariance matrix, falling back to the pseudo-inverse."""
+        if np.linalg.det(self.cov) > SINGULARITY_TOLERANCE:
+            return np.linalg.inv(self.cov)
+        return np.linalg.pinv(self.cov)
+
+    def __frontier_constants(self, cov_inv: FloatArray) -> _FrontierConstants:
+        ones = np.ones(len(self.__stock_list))
+        a = float(ones @ cov_inv @ ones)
+        b = float(ones @ cov_inv @ self.R)
+        c = float(self.R @ cov_inv @ self.R)
+        return _FrontierConstants(a, b, c, a * c - b**2)

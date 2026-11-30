@@ -25,6 +25,8 @@ jobs:
       - uses: astral-sh/setup-uv@3d3c42e5aac5ba805825da76410c181273ba90b1 # v10.4.0
       - name: Run pre-commit hooks
         run: uvx pre-commit run --all-files --show-diff-on-failure
+      - name: Type-check
+        run: uv run --locked mypy
 
   test:
     name: Test (Python ${{ matrix.python-version }}, ${{ matrix.os }})

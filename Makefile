@@ -9,8 +9,9 @@ clean: ## remove build, test and Python artifacts
 	find . -name '__pycache__' -prune -exec rm -rf {} +
 	find . -name '*.egg-info' -prune -exec rm -rf {} +
 
-lint: ## run all pre-commit hooks (ruff, formatting, file checks)
+lint: ## run pre-commit hooks (ruff, formatting, file checks) and mypy
 	uvx pre-commit run --all-files
+	uv run mypy
 
 test: ## run the test suite
 	uv run pytest

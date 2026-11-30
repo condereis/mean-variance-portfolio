@@ -1,12 +1,5 @@
 #!/usr/bin/python
 
-if __name__ == "__main__" and __package__ is None:
-    from os import path, sys
-
-    project_root = path.dirname(path.dirname(path.abspath(__file__)))
-    sys.path.append(project_root)
-
-
 import matplotlib.pyplot as plt
 
 import mvport as mv

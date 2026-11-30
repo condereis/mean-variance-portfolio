@@ -24,12 +24,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 requires-python = ">=3.10"
-dependencies = [
-    # Upper bound until np.matrix and 1x1-array-to-float conversions are removed:
-    # NumPy 2.4 turned that deprecation into an error.
-    "numpy>=1.26,<2.4",
-    "scipy>=1.11",
-]
+dependencies = ["numpy>=1.26"]
 
 [project.urls]
 Homepage = "https://github.com/condereis/mean-variance-portfolio"
@@ -43,6 +38,7 @@ examples = ["matplotlib>=3.8"]
 
 [dependency-groups]
 dev = [
+    "mypy>=1.15",
     "pytest>=8",
     "pytest-cov>=6",
 ]
@@ -66,6 +62,7 @@ exclude = ["/docs/_build"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--cov", "--cov-report=term"]
+filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
@@ -77,14 +74,16 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "PL"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004"]
-"examples/**" = ["E402"]
 
 [tool.coverage.run]
 source = ["mvport"]
 branch = true
 
 [tool.coverage.report]
-# Current floor; raise it as tests are added.
-fail_under = 89
+fail_under = 100
 show_missing = true
 skip_covered = true
+
+[tool.mypy]
+strict = true
+files = ["mvport", "tests"]

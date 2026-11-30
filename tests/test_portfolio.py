@@ -1,134 +1,216 @@
-#!/usr/bin/env python
-
-"""Tests for `mvport` package."""
-
-import sys
-import unittest
-
 import numpy as np
+import pytest
 
-from mvport.portfolio import Portfolio
+from mvport import Portfolio
+
+from .conftest import RETURNS_AAPL, RETURNS_AMZN
 
 
-class TestPortfolio(unittest.TestCase):
-    """Tests for `mvport` package."""
+def sharpe(mean: float, variance: float, rf_rate: float) -> float:
+    return float((mean - rf_rate) / np.sqrt(variance))
 
-    def setUp(self):
-        """SetUp."""
-        self.ticker1 = "AAPL"
-        self.ticker2 = "AMZN"
-        self.returns1 = [0.1, 0.2, 0.3]
-        self.returns2 = [0.1, 0.5, 0.3]
-        self.portfolio = Portfolio()
-        self.portfolio.add_stock(self.ticker1, self.returns1)
-        self.portfolio.add_stock(self.ticker2, self.returns2)
 
-    def test_get_stock(self):
-        """Test get_stock."""
-        stock = self.portfolio.get_stock(self.ticker1)
-        self.assertEqual(stock.get_ticker(), self.ticker1)
-        np.testing.assert_array_equal(stock.get_returns(), np.array(self.returns1))
+class TestStockManagement:
+    def test_get_stock(self, two_stocks: Portfolio) -> None:
+        stock = two_stocks.get_stock("AAPL")
+        assert stock.get_ticker() == "AAPL"
+        np.testing.assert_array_equal(stock.get_returns(), RETURNS_AAPL)
 
-    def test_get_stock_list(self):
-        """Test get_stock_list."""
-        stock_list = self.portfolio.get_stock_list()
-        self.assertEqual(len(stock_list), 2)
-        self.assertEqual(stock_list[0].get_ticker(), self.ticker1)
-        np.testing.assert_array_equal(stock_list[0].get_returns(), np.array(self.returns1))
-        self.assertEqual(stock_list[1].get_ticker(), self.ticker2)
-        np.testing.assert_array_equal(stock_list[1].get_returns(), np.array(self.returns2))
+    def test_get_missing_stock_raises(self, two_stocks: Portfolio) -> None:
+        with pytest.raises(ValueError, match="not part"):
+            two_stocks.get_stock("MSFT")
 
-    def test_add_stock(self):
-        """Test add_stock."""
-        self.portfolio.add_stock("new_ticker", [1, 2, 3])
-        stock = self.portfolio.get_stock("new_ticker")
-        self.assertEqual(stock.get_ticker(), "new_ticker")
-        np.testing.assert_array_equal(stock.get_returns(), np.array([1, 2, 3]))
+    def test_stock_list_keeps_insertion_order(self, two_stocks: Portfolio) -> None:
+        assert [s.get_ticker() for s in two_stocks.get_stock_list()] == ["AAPL", "AMZN"]
 
-    def test_remove_stock(self):
-        """Test remove_stock."""
-        stock_list = self.portfolio.get_stock_list()
-        self.assertEqual(len(stock_list), 2)
-        self.portfolio.remove_stock(self.ticker1)
-        stock_list = self.portfolio.get_stock_list()
-        self.assertEqual(len(stock_list), 1)
+    def test_add_stock(self, two_stocks: Portfolio) -> None:
+        two_stocks.add_stock("MSFT", [1, 2, 3])
+        np.testing.assert_array_equal(two_stocks.get_stock("MSFT").get_returns(), [1, 2, 3])
+        assert two_stocks.get_covariance().shape == (3, 3)
 
-    def test_get_means(self):
-        """Test get_means."""
-        mean_list = self.portfolio.get_means()
-        # self.assertEqual(len(mean_list), 2)
-        # self.assertEqual(mean_list[0], np.mean(self.returns1))
-        # self.assertEqual(mean_list[1], np.mean(self.returns2))
-        np.testing.assert_array_equal(
-            mean_list, np.matrix([np.mean(self.returns1), np.mean(self.returns2)])
-        )
+    def test_add_duplicate_raises(self, two_stocks: Portfolio) -> None:
+        with pytest.raises(ValueError, match="already"):
+            two_stocks.add_stock("AAPL", [1, 2, 3])
 
-    def test_get_covariance(self):
-        """Test get_covariance."""
-        cov = self.portfolio.get_covariance()
-        cov = np.cov([self.returns1, self.returns2])
-        np.testing.assert_array_equal(cov, np.cov([self.returns1, self.returns2]))
+    def test_remove_stock_recalculates_parameters(self, two_stocks: Portfolio) -> None:
+        two_stocks.remove_stock("AAPL")
+        assert [s.get_ticker() for s in two_stocks.get_stock_list()] == ["AMZN"]
+        np.testing.assert_allclose(two_stocks.get_means(), [np.mean(RETURNS_AMZN)])
+        np.testing.assert_allclose(two_stocks.get_covariance(), [[np.var(RETURNS_AMZN, ddof=1)]])
 
-    def test_generate_return_series(self):
-        """Test generate_return_series."""
-        returns = self.portfolio.generate_return_series(length=1000000)
-        self.assertEqual(round(np.mean(returns), 1), 0)
-        self.assertEqual(round(np.var(returns), 1), 1)
+    def test_remove_last_stock_empties_parameters(self, two_stocks: Portfolio) -> None:
+        two_stocks.remove_stock("AAPL")
+        two_stocks.remove_stock("AMZN")
+        assert two_stocks.get_means().shape == (0,)
+        assert two_stocks.get_covariance().shape == (0, 0)
 
-    def test_evaluate(self):
-        """Test evaluate."""
-        risk_free = 0
-        mean, variance, sharp_ratio, w = self.portfolio.evaluate([0.5, 0.5], risk_free)
-        self.assertEqual(mean, 0.25)
-        self.assertEqual(variance, 0.0175)
-        self.assertEqual(sharp_ratio, (mean - risk_free) / variance)
-        np.testing.assert_array_equal(w, np.matrix([0.5, 0.5]))
+    def test_remove_missing_stock_raises(self, two_stocks: Portfolio) -> None:
+        with pytest.raises(ValueError):
+            two_stocks.remove_stock("MSFT")
 
-    def test_get_return(self):
-        """Test get_return."""
-        risk_free = 0
-        mean, variance, sharp_ratio, w = self.portfolio.evaluate([0.5, 0.5], risk_free)
-        p_return = self.portfolio.get_return({self.ticker1: 0.0, self.ticker2: 1.0})
-        self.assertEqual(p_return, 0.5)
 
-    def test_get_minimum_variance_portfolio(self):
-        """Test get_minimum_variance_portfolio."""
-        risk_free = 0
-        expected_return = 0.25
-        mean, variance, sharp_ratio, w = self.portfolio.get_minimum_variance_portfolio(
-            expected_return, risk_free
-        )
-        self.assertEqual(round(mean, 2), 0.25)
-        self.assertEqual(round(variance, 4), 0.0175)
-        self.assertEqual(round(sharp_ratio, 2), round(((mean - risk_free) / variance), 2))
-        for i in w.tolist()[0]:
-            for j in [0.5, 0.5]:
-                self.assertEqual(round(i, 2), j)
+class TestParameters:
+    def test_means(self, two_stocks: Portfolio) -> None:
+        means = two_stocks.get_means()
+        assert isinstance(means, np.ndarray)
+        assert not isinstance(means, np.matrix)
+        np.testing.assert_allclose(means, [np.mean(RETURNS_AAPL), np.mean(RETURNS_AMZN)])
 
-    def test_get_efficient_frontier(self):
-        """Test get_efficient_frontier."""
-        means = []
-        variances = []
-        for _ in range(1000):
-            mean, variance, s_, _ = self.portfolio.evaluate(mode="random")
-            means.append(mean)
-            variances.append(variance)
-        e_means, e_variances = self.portfolio.get_efficient_frontier()
+    def test_covariance(self, two_stocks: Portfolio) -> None:
+        cov = two_stocks.get_covariance()
+        assert not isinstance(cov, np.matrix)
+        np.testing.assert_allclose(cov, np.cov([RETURNS_AAPL, RETURNS_AMZN]))
+
+    def test_generate_return_series_moments(self, rng: np.random.Generator) -> None:
+        returns = Portfolio().generate_return_series(0.1, 4.0, 200_000, rng)
+        assert returns.shape == (200_000,)
+        np.testing.assert_allclose(returns.mean(), 0.1, atol=0.02)
+        np.testing.assert_allclose(returns.var(), 4.0, rtol=0.02)
+
+    def test_generate_return_series_is_reproducible(self) -> None:
+        first = Portfolio().generate_return_series(length=5, rng=np.random.default_rng(3))
+        second = Portfolio().generate_return_series(length=5, rng=np.random.default_rng(3))
+        np.testing.assert_array_equal(first, second)
+
+
+class TestEvaluate:
+    def test_given_weights(self, two_stocks: Portfolio) -> None:
+        mean, variance, sharpe_ratio, weights = two_stocks.evaluate([0.5, 0.5], 0.05)
+        np.testing.assert_allclose(mean, 0.25)
+        np.testing.assert_allclose(variance, 0.0175)
+        np.testing.assert_allclose(sharpe_ratio, (0.25 - 0.05) / np.sqrt(0.0175))
+        np.testing.assert_array_equal(weights, [0.5, 0.5])
+        assert weights.ndim == 1
+
+    def test_stores_weights_on_stocks(self, two_stocks: Portfolio) -> None:
+        two_stocks.evaluate([0.3, 0.7])
+        assert two_stocks.get_stock("AAPL").get_portfolio_weight() == pytest.approx(0.3)
+        assert two_stocks.get_stock("AMZN").get_portfolio_weight() == pytest.approx(0.7)
+
+    def test_random_weights(self, two_stocks: Portfolio, rng: np.random.Generator) -> None:
+        mean, variance, _, weights = two_stocks.evaluate(mode="random", rng=rng)
+        np.testing.assert_allclose(weights.sum(), 1)
+        np.testing.assert_allclose(mean, weights @ two_stocks.get_means())
+        np.testing.assert_allclose(variance, weights @ two_stocks.get_covariance() @ weights)
+
+    def test_unknown_mode_raises(self, two_stocks: Portfolio) -> None:
+        with pytest.raises(ValueError, match="Unknown mode"):
+            two_stocks.evaluate([0.5, 0.5], mode="equal")  # type: ignore[arg-type]
+
+    def test_missing_weights_raises(self, two_stocks: Portfolio) -> None:
+        with pytest.raises(ValueError, match="Pass weights"):
+            two_stocks.evaluate()
+
+    def test_wrong_number_of_weights_raises(self, two_stocks: Portfolio) -> None:
+        with pytest.raises(ValueError):
+            two_stocks.evaluate([1.0])
+
+
+class TestGetReturn:
+    def test_uses_last_evaluated_weights(self, two_stocks: Portfolio) -> None:
+        two_stocks.evaluate([0.5, 0.5])
+        assert two_stocks.get_return({"AAPL": 0.0, "AMZN": 1.0}) == pytest.approx(0.5)
+
+    def test_before_evaluate_raises(self, two_stocks: Portfolio) -> None:
+        with pytest.raises(ValueError, match="evaluate"):
+            two_stocks.get_return({"AAPL": 0.0, "AMZN": 1.0})
+
+    def test_missing_ticker_raises(self, two_stocks: Portfolio) -> None:
+        two_stocks.evaluate([0.5, 0.5])
+        with pytest.raises(KeyError):
+            two_stocks.get_return({"AAPL": 0.0})
+
+
+class TestMinimumVariance:
+    def test_matches_two_asset_closed_form(self, two_stocks: Portfolio) -> None:
+        # With two assets the target return alone pins down the weights.
+        target = 0.27
+        m1, m2 = two_stocks.get_means()
+        w1 = (target - m2) / (m1 - m2)
+        expected = np.array([w1, 1 - w1])
+
+        mean, variance, _, weights = two_stocks.get_minimum_variance_portfolio(target)
+
+        np.testing.assert_allclose(weights, expected)
+        np.testing.assert_allclose(mean, target)
+        np.testing.assert_allclose(variance, expected @ two_stocks.get_covariance() @ expected)
+
+    def test_reaches_target_with_lowest_variance(
+        self, four_stocks: Portfolio, rng: np.random.Generator
+    ) -> None:
+        target = 0.3
+        mean, variance, _, weights = four_stocks.get_minimum_variance_portfolio(target)
+        np.testing.assert_allclose(mean, target)
+        np.testing.assert_allclose(weights.sum(), 1)
+
+        # Any other fully invested portfolio with the same mean has more variance.
+        cov, means = four_stocks.get_covariance(), four_stocks.get_means()
+        for _ in range(200):
+            direction = rng.normal(size=4)
+            # Project out the budget and target-return constraints.
+            basis = np.vstack([np.ones(4), means])
+            direction -= basis.T @ np.linalg.solve(basis @ basis.T, basis @ direction)
+            other = weights + 0.1 * direction
+            assert other @ cov @ other >= variance
+
+    def test_sharpe_uses_risk_free_rate(self, two_stocks: Portfolio) -> None:
+        mean, variance, sharpe_ratio, _ = two_stocks.get_minimum_variance_portfolio(0.25, 0.1)
+        np.testing.assert_allclose(sharpe_ratio, sharpe(mean, variance, 0.1))
+
+
+class TestEfficientFrontier:
+    def test_starts_at_global_minimum_variance(self, four_stocks: Portfolio) -> None:
+        means, variances = four_stocks.get_efficient_frontier(50)
+        assert means.shape == variances.shape == (50,)
+        assert variances[0] == pytest.approx(variances.min())
+        np.testing.assert_allclose(means[-1], four_stocks.get_means().max())
+
+    def test_max_mean(self, four_stocks: Portfolio) -> None:
+        means, _ = four_stocks.get_efficient_frontier(10, max_mean=0.8)
+        np.testing.assert_allclose(means[-1], 0.8)
+
+    def test_points_match_minimum_variance_portfolios(self, four_stocks: Portfolio) -> None:
+        means, variances = four_stocks.get_efficient_frontier(5)
         for mean, variance in zip(means, variances, strict=True):
-            for e_mean, e_variance in zip(e_means, e_variances, strict=True):
-                self.assertEqual((e_mean > mean or e_variance < variance), True)
+            _, expected, _, _ = four_stocks.get_minimum_variance_portfolio(mean)
+            np.testing.assert_allclose(variance, expected)
 
-    def test_tangency_portfolio(self):
-        """Test get_tangency_portfolio."""
-        risk_free = 0
-        means, variances = self.portfolio.get_efficient_frontier()
-        t_mean, t_variance, _, _ = self.portfolio.get_tangency_portfolio(risk_free)
-        tline_a = (t_mean - risk_free) / np.sqrt(t_variance)
-        tline_b = risk_free
-        for mean, variance in zip(means, variances, strict=True):
-            t_mean = tline_a * np.sqrt(variance) + tline_b
-            self.assertGreaterEqual(t_mean, mean)
+    def test_dominates_random_portfolios(
+        self, four_stocks: Portfolio, rng: np.random.Generator
+    ) -> None:
+        means, variances = four_stocks.get_efficient_frontier(200)
+        for _ in range(500):
+            mean, variance, _, _ = four_stocks.evaluate(mode="random", rng=rng)
+            if means[0] <= mean <= means[-1]:
+                frontier_variance = np.interp(mean, means, variances)
+                assert frontier_variance <= variance + 1e-9
 
 
-if __name__ == "__main__":
-    sys.exit(unittest.main())
+class TestTangency:
+    @pytest.mark.parametrize("rf_rate", [0.0, 0.05, 0.1])
+    def test_has_highest_sharpe_on_frontier(self, four_stocks: Portfolio, rf_rate: float) -> None:
+        mean, variance, sharpe_ratio, weights = four_stocks.get_tangency_portfolio(rf_rate)
+        np.testing.assert_allclose(weights.sum(), 1)
+        np.testing.assert_allclose(sharpe_ratio, sharpe(mean, variance, rf_rate))
+
+        means, variances = four_stocks.get_efficient_frontier(500)
+        frontier_sharpes = (means - rf_rate) / np.sqrt(variances)
+        assert sharpe_ratio >= frontier_sharpes.max() - 1e-9
+
+
+class TestSingularCovariance:
+    def test_uses_pseudo_inverse(self, rng: np.random.Generator) -> None:
+        r1 = rng.normal(0.1, 0.2, 50)
+        r2 = rng.normal(0.2, 0.3, 50)
+        portfolio = Portfolio()
+        portfolio.add_stock("A", r1)
+        portfolio.add_stock("B", r2)
+        portfolio.add_stock("C", (r1 + r2) / 2)  # linear combination: singular covariance
+
+        assert abs(np.linalg.det(portfolio.get_covariance())) < 1e-10
+        means, variances = portfolio.get_efficient_frontier(10)
+        assert np.all(np.isfinite(variances))
+        mean, variance, _, weights = portfolio.get_minimum_variance_portfolio(0.15)
+        np.testing.assert_allclose(mean, 0.15)
+        np.testing.assert_allclose(weights.sum(), 1)
+        assert np.isfinite(variance)
