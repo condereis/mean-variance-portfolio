@@ -52,3 +52,23 @@ $ uv run --python 3.10 pytest
   would notice the change.
 - CI must pass: lint, type check, tests on Linux, macOS and Windows for
   Python 3.10 to 3.14, and the package build.
+
+## Releasing
+
+Maintainers only. Releases are published by GitHub Actions when a version
+tag is pushed, using PyPI Trusted Publishing.
+
+1. On `master`, set `__version__` in `mvport/__init__.py` and rename the
+   `Unreleased` section of `CHANGELOG.md` to the new version and date.
+2. Optional dry run: tag a release candidate such as `v2.1.0rc1` with the
+   same version suffix in `__version__`. It goes to TestPyPI only.
+3. Tag and push:
+
+   ```console
+   $ git tag -a v2.1.0 -m "v2.1.0"
+   $ git push origin v2.1.0
+   ```
+
+The release workflow runs the full CI, checks that the tag matches
+`__version__`, publishes to PyPI and creates the GitHub Release with the
+matching `CHANGELOG.md` section as notes.

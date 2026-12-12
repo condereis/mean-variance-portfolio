@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-12
+
 ### Changed
 
 - **Breaking:** `get_means`, `get_covariance` and the weights returned by
@@ -18,6 +20,8 @@ project uses [Semantic Versioning](https://semver.org/).
 - Random draws accept an optional NumPy `Generator` through `rng`. Without it
   they keep using NumPy's global generator.
 - Packaging moved to `pyproject.toml`. The package ships type hints.
+- Releases are published from GitHub Actions with Trusted Publishing and
+  carry build attestations.
 
 ### Fixed
 
@@ -83,7 +87,8 @@ project uses [Semantic Versioning](https://semver.org/).
 - Stock and Portfolio classes.
 - Minimum variance portfolio, efficient frontier and tangency portfolio.
 
-[Unreleased]: https://github.com/condereis/mean-variance-portfolio/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/condereis/mean-variance-portfolio/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/condereis/mean-variance-portfolio/compare/v1.3.2...v2.0.0
 [1.3.2]: https://github.com/condereis/mean-variance-portfolio/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/condereis/mean-variance-portfolio/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/condereis/mean-variance-portfolio/compare/v1.2.0...v1.3.0
