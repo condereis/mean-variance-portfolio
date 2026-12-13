@@ -1,10 +1,8 @@
-# -*- coding: utf-8 -*-
-
 """Top-level package for Mean Variance Portfolio."""
 
 __author__ = """Rafael Lopes Conde dos Reis"""
-__email__ = 'rafael.lcreis@gmail.com'
-__version__ = '1.3.2'
+__email__ = "rafael.lcreis@gmail.com"
+__version__ = "2.0.0"
 
-from .stock import Stock
-from .portfolio import Portfolio
+from .portfolio import Portfolio as Portfolio
+from .stock import Stock as Stock

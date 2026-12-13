@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mvport"
+dynamic = ["version"]
+description = "MV Port is a Python package to perform Mean-Variance Analysis. It provides a Portfolio class with a variety of methods to help on your portfolio optimization tasks."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Rafael Lopes Conde dos Reis", email = "rafael.lcreis@gmail.com" }]
+keywords = ["mvport"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26"]
+
+[project.urls]
+Homepage = "https://github.com/condereis/mean-variance-portfolio"
+Documentation = "https://mean-variance-portfolio.readthedocs.io"
+Source = "https://github.com/condereis/mean-variance-portfolio"
+Issues = "https://github.com/condereis/mean-variance-portfolio/issues"
+Changelog = "https://github.com/condereis/mean-variance-portfolio/blob/master/CHANGELOG.md"
+
+[project.optional-dependencies]
+examples = ["matplotlib>=3.8"]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.15",
+    "pytest>=8",
+    "pytest-cov>=6",
+]
+docs = ["sphinx>=8", "furo>=2024.8.6", "myst-parser>=4"]
+
+[tool.hatch.version]
+path = "mvport/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/mvport",
+    "/tests",
+    "/docs",
+    "/examples",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+]
+exclude = ["/docs/_build"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "docs", "README.md"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--doctest-glob=*.md",
+    "--cov",
+    "--cov-report=term",
+]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["docs/conf.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PL"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004"]
+
+[tool.coverage.run]
+source = ["mvport"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
+
+[tool.mypy]
+strict = true
+files = ["mvport", "tests"]
